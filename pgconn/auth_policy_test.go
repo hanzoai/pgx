@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgproto3"
+	"github.com/hanzoai/pgx/v5/pgproto3"
 	"github.com/stretchr/testify/require"
 )
 

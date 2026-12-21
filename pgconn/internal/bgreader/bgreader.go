@@ -7,7 +7,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/jackc/pgx/v5/internal/iobufpool"
+	"github.com/hanzoai/pgx/v5/internal/iobufpool"
 )
 
 const (

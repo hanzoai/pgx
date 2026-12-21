@@ -21,13 +21,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/internal/pgio"
-	"github.com/jackc/pgx/v5/internal/pgmock"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
-	"github.com/jackc/pgx/v5/pgproto3"
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/hanzoai/pgx/v5"
+	"github.com/hanzoai/pgx/v5/internal/pgio"
+	"github.com/hanzoai/pgx/v5/internal/pgmock"
+	"github.com/hanzoai/pgx/v5/pgconn"
+	"github.com/hanzoai/pgx/v5/pgconn/ctxwatch"
+	"github.com/hanzoai/pgx/v5/pgproto3"
+	"github.com/hanzoai/pgx/v5/pgtype"
 )
 
 const (

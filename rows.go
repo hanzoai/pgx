@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/hanzoai/pgx/v5/pgconn"
+	"github.com/hanzoai/pgx/v5/pgtype"
 )
 
 // Rows is the result set returned from [Conn.Query]. Rows must be closed before
@@ -891,7 +891,7 @@ func canReuseScratchTypeDepth(t reflect.Type, depth int) bool {
 				return canReuseScratchTypeDepth(t.Field(0).Type, depth+1)
 			}
 			return t.Kind() == reflect.Struct
-		case "github.com/jackc/pgx/v5/pgtype":
+		case "github.com/hanzoai/pgx/v5/pgtype":
 			if strings.HasPrefix(t.Name(), "Range[") {
 				return canReuseScratchTypeDepth(t.Field(0).Type, depth+1)
 			}
@@ -931,7 +931,7 @@ func typeHasPointers(t reflect.Type) bool {
 			return false
 		}
 		if pkg != "database/sql" &&
-			pkg != "github.com/jackc/pgx/v5/pgtype" &&
+			pkg != "github.com/hanzoai/pgx/v5/pgtype" &&
 			reflect.PointerTo(t).NumMethod() > 0 {
 			return true
 		}

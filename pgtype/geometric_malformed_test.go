@@ -3,7 +3,7 @@ package pgtype_test
 import (
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/hanzoai/pgx/v5/pgtype"
 )
 
 // Malformed geometric text values that are missing an expected separator must

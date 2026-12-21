@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
-	"github.com/jackc/pgx/v5/internal/pgio"
+	"github.com/hanzoai/pgx/v5/internal/pgio"
 )
 
 type BackendKeyData struct {

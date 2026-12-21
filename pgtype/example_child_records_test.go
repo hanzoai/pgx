@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/hanzoai/pgx/v5"
 )
 
 type Player struct {

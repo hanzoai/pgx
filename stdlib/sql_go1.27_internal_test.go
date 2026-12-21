@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/hanzoai/pgx/v5/pgtype"
 )
 
 type valueScanner struct{}

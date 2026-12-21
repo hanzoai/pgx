@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/hanzoai/pgx/v5"
+	"github.com/hanzoai/pgx/v5/pgxpool"
 )
 
 // LogLevel represents the pgx logging level. See LogLevel* constants for

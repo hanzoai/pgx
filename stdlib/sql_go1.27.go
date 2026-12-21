@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5/internal/sqlscanner"
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/hanzoai/pgx/v5/internal/sqlscanner"
+	"github.com/hanzoai/pgx/v5/pgtype"
 )
 
 // Rows implements driver.RowsColumnScanner as of Go 1.27.

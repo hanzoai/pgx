@@ -1,6 +1,6 @@
-module github.com/jackc/pgx/v5
+module github.com/hanzoai/pgx/v5
 
-go 1.25.0
+go 1.27
 
 require (
 	github.com/jackc/pgpassfile v1.0.0

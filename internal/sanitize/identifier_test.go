@@ -3,7 +3,7 @@ package sanitize_test
 import (
 	"testing"
 
-	"github.com/jackc/pgx/v5/internal/sanitize"
+	"github.com/hanzoai/pgx/v5/internal/sanitize"
 	"github.com/stretchr/testify/require"
 )
 

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/internal/pgio"
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/hanzoai/pgx/v5/internal/pgio"
+	"github.com/hanzoai/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 )
 

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	pgx "github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
+	pgx "github.com/hanzoai/pgx/v5"
+	"github.com/hanzoai/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 )
 

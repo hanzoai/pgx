@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/hanzoai/pgx/v5/pgconn"
 )
 
 // QueryTracer traces Query, QueryRow, and Exec.

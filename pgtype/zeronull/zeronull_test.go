@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype/zeronull"
-	"github.com/jackc/pgx/v5/pgxtest"
+	"github.com/hanzoai/pgx/v5"
+	"github.com/hanzoai/pgx/v5/pgtype/zeronull"
+	"github.com/hanzoai/pgx/v5/pgxtest"
 	"github.com/stretchr/testify/require"
 )
 

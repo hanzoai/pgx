@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5/internal/sqlscanner"
+	"github.com/hanzoai/pgx/v5/internal/sqlscanner"
 )
 
 // PostgreSQL oids for common types

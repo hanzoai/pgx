@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
+	"github.com/hanzoai/pgx/v5/pgconn/ctxwatch"
 	"github.com/stretchr/testify/require"
 )
 

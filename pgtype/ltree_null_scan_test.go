@@ -3,7 +3,7 @@ package pgtype_test
 import (
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/hanzoai/pgx/v5/pgtype"
 )
 
 // ltree is an extension type, so it is not in the default map and has to be

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"fmt"
 
-	"github.com/jackc/pgx/v5/internal/pgio"
+	"github.com/hanzoai/pgx/v5/internal/pgio"
 )
 
 type BoundType byte

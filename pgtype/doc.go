@@ -79,7 +79,7 @@ pgtype uses the PostgreSQL OID to determine how to encode or decode a value. pgt
 and enum types. However, any type created in PostgreSQL with CREATE TYPE will receive a new OID. This means that the OID
 of each new PostgreSQL type must be registered for pgtype to handle values of that type with the correct [Codec].
 
-The [github.com/jackc/pgx/v5.Conn.LoadType] method can return a [*Type] for array, composite, domain, and enum types by
+The [github.com/hanzoai/pgx/v5.Conn.LoadType] method can return a [*Type] for array, composite, domain, and enum types by
 inspecting the database metadata. This [*Type] can then be registered with [Map.RegisterType].
 
 For example, the following function could be called after a connection is established:
@@ -187,7 +187,7 @@ internally separated.
 
 Reducing Compiled Binary Size
 
-[github.com/jackc/pgx/v5.QueryExecModeExec] and [github.com/jackc/pgx/v5.QueryExecModeSimpleProtocol] require the default
+[github.com/hanzoai/pgx/v5.QueryExecModeExec] and [github.com/hanzoai/pgx/v5.QueryExecModeSimpleProtocol] require the default
 PostgreSQL type to be registered for each Go type used as a query parameter. By default pgx does this for all supported
 types and their array variants. If an application does not use those query execution modes or manually registers the default
 PostgreSQL type for the types it uses as query parameters it can use the build tag nopgxregisterdefaulttypes. This omits

@@ -4,8 +4,8 @@ package multitracer
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/hanzoai/pgx/v5"
+	"github.com/hanzoai/pgx/v5/pgxpool"
 )
 
 // Tracer can combine several tracers into one.
