@@ -33,7 +33,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5/pgproto3"
+	"github.com/hanzoai/pgx/v5/pgproto3"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -65,13 +65,18 @@ func (c *PgConn) scramAuth(serverAuthMechanisms []string) (channelBound bool, er
 			return false, fmt.Errorf("channel binding required but failed to get server certificate hash: %w", err)
 		}
 
-		// Upgrade to SCRAM-SHA-256-PLUS if we have binding data and the server supports it.
-		if certHash != nil && serverHasPlus {
-			sc.authMechanism = scramSHA256PlusName
+		// Only advertise channel binding capability ("y,," or "p=...") when we
+		// actually obtained a binding hash for the negotiated certificate.
+		// Sending "y,," when certHash == nil falsely asserts client channel
+		// binding support and triggers RFC 5802 downgrade-check rejection by
+		// servers that advertise SCRAM-SHA-256-PLUS.
+		if certHash != nil {
+			if serverHasPlus {
+				sc.authMechanism = scramSHA256PlusName
+			}
+			sc.channelBindingData = certHash
+			sc.hasTLS = true
 		}
-
-		sc.channelBindingData = certHash
-		sc.hasTLS = true
 	}
 
 	if c.config.ChannelBinding == "require" && sc.channelBindingData == nil {
@@ -164,10 +169,11 @@ type scramClient struct {
 	// SCRAM-SHA-256-PLUS.
 	authMechanism string
 
-	// hasTLS indicates whether the connection is using TLS. This is
+	// hasTLS indicates whether the connection is using TLS and the client
+	// obtained channel binding data for the server certificate. This is
 	// needed because the GS2 header must distinguish between a client that
-	// supports channel binding but the server does not ("y,,") versus one
-	// that does not support it at all ("n,,").
+	// supports channel binding for this connection while the server does not
+	// ("y,,") versus one that cannot perform channel binding ("n,,").
 	hasTLS bool
 
 	// channelBindingData is the hash of the server's TLS certificate, computed
@@ -291,10 +297,12 @@ func (sc *scramClient) clientFirstMessage() []byte {
 	// message (username + client nonce). The GS2 header communicates the
 	// client's channel binding capability to the server:
 	//
-	//   "n,,"                      - client is not using TLS (channel binding not possible)
-	//   "y,,"                      - client is using TLS but channel binding is not
-	//                                in use (e.g., server did not advertise SCRAM-SHA-256-PLUS
-	//                                or the server certificate hash was not obtainable)
+	//   "n,,"                      - client does not support channel binding for this
+	//                                connection (no TLS, channel_binding=disable, or
+	//                                certificate hash could not be computed)
+	//   "y,,"                      - client supports channel binding for this TLS
+	//                                connection (channelBindingData != nil) but the
+	//                                server did not advertise SCRAM-SHA-256-PLUS
 	//   "p=tls-server-end-point,," - channel binding is active via SCRAM-SHA-256-PLUS
 	//
 	// See:
@@ -307,7 +315,7 @@ func (sc *scramClient) clientFirstMessage() []byte {
 	switch {
 	case sc.authMechanism == scramSHA256PlusName:
 		sc.clientGS2Header = []byte("p=tls-server-end-point,,")
-	case sc.hasTLS:
+	case sc.hasTLS && sc.channelBindingData != nil:
 		sc.clientGS2Header = []byte("y,,")
 	default:
 		sc.clientGS2Header = []byte("n,,")
@@ -473,6 +481,12 @@ func getTLSCertificateHash(conn *tls.Conn) ([]byte, error) {
 		h = sha512.New384()
 	case x509.SHA512WithRSA, x509.SHA512WithRSAPSS, x509.ECDSAWithSHA512:
 		h = sha512.New()
+	case x509.PureEd25519, x509.MLDSA44, x509.MLDSA65, x509.MLDSA87:
+		// PureEd25519 (RFC 8410) and ML-DSA (FIPS 204) are single-pass signature
+		// algorithms without a separate external hash OID. Use SHA-256 per
+		// RFC 5929 section 4.1 fallback (matching PostgreSQL's EVP_sha256() for
+		// NID_undef).
+		h = sha256.New()
 	default:
 		return nil, fmt.Errorf("tls-server-end-point channel binding is undefined for certificate signature algorithm %v", cert.SignatureAlgorithm)
 	}

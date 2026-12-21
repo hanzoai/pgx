@@ -3,10 +3,14 @@ package pgconn
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/pbkdf2"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/tls"
@@ -22,25 +26,37 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hanzoai/pgx/v5/pgproto3"
 	"github.com/stretchr/testify/require"
 )
 
 func generateSelfSignedCert(t *testing.T, sigAlg x509.SignatureAlgorithm) tls.Certificate {
 	t.Helper()
 
-	var curve elliptic.Curve
+	var (
+		priv crypto.Signer
+		err  error
+	)
 	switch sigAlg {
 	case x509.ECDSAWithSHA1, x509.ECDSAWithSHA256:
-		curve = elliptic.P256()
+		priv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	case x509.ECDSAWithSHA384:
-		curve = elliptic.P384()
+		priv, err = ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	case x509.ECDSAWithSHA512:
-		curve = elliptic.P521()
+		priv, err = ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	case x509.SHA256WithRSA, x509.SHA384WithRSA, x509.SHA512WithRSA:
+		priv, err = rsa.GenerateKey(rand.Reader, 2048)
+	case x509.PureEd25519:
+		_, priv, err = ed25519.GenerateKey(rand.Reader)
+	case x509.MLDSA44:
+		priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
+	case x509.MLDSA65:
+		priv, err = mldsa.GenerateKey(mldsa.MLDSA65())
+	case x509.MLDSA87:
+		priv, err = mldsa.GenerateKey(mldsa.MLDSA87())
 	default:
 		t.Fatalf("unsupported signature algorithm: %v", sigAlg)
 	}
-
-	key, err := ecdsa.GenerateKey(curve, rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,14 +64,14 @@ func generateSelfSignedCert(t *testing.T, sigAlg x509.SignatureAlgorithm) tls.Ce
 	template := &x509.Certificate{
 		SerialNumber:       big.NewInt(1),
 		Subject:            pkix.Name{CommonName: "test"},
-		NotBefore:          time.Now(),
+		NotBefore:          time.Now().Add(-time.Minute),
 		NotAfter:           time.Now().Add(time.Hour),
 		SignatureAlgorithm: sigAlg,
 		KeyUsage:           x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:        []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
 
-	certDER, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	certDER, err := x509.CreateCertificate(rand.Reader, template, template, priv.Public(), priv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +83,7 @@ func generateSelfSignedCert(t *testing.T, sigAlg x509.SignatureAlgorithm) tls.Ce
 
 	return tls.Certificate{
 		Certificate: [][]byte{certDER},
-		PrivateKey:  key,
+		PrivateKey:  priv,
 		Leaf:        cert,
 	}
 }
@@ -114,7 +130,8 @@ func TestGetTLSCertificateHash(t *testing.T) {
 
 		hash, err := getTLSCertificateHash(tlsConn)
 		require.NoError(t, err)
-		require.Len(t, hash, sha256.Size)
+		want := sha256.Sum256(cert.Leaf.Raw)
+		require.Equal(t, want[:], hash)
 	})
 
 	t.Run("SHA256", func(t *testing.T) {
@@ -125,7 +142,8 @@ func TestGetTLSCertificateHash(t *testing.T) {
 
 		hash, err := getTLSCertificateHash(tlsConn)
 		require.NoError(t, err)
-		require.Len(t, hash, sha256.Size)
+		want := sha256.Sum256(cert.Leaf.Raw)
+		require.Equal(t, want[:], hash)
 	})
 
 	t.Run("SHA384", func(t *testing.T) {
@@ -136,7 +154,8 @@ func TestGetTLSCertificateHash(t *testing.T) {
 
 		hash, err := getTLSCertificateHash(tlsConn)
 		require.NoError(t, err)
-		require.Len(t, hash, sha512.Size384)
+		want := sha512.Sum384(cert.Leaf.Raw)
+		require.Equal(t, want[:], hash)
 	})
 
 	t.Run("SHA512", func(t *testing.T) {
@@ -147,8 +166,44 @@ func TestGetTLSCertificateHash(t *testing.T) {
 
 		hash, err := getTLSCertificateHash(tlsConn)
 		require.NoError(t, err)
-		require.Len(t, hash, sha512.Size)
+		want := sha512.Sum512(cert.Leaf.Raw)
+		require.Equal(t, want[:], hash)
 	})
+
+	t.Run("RSA_SHA256", func(t *testing.T) {
+		t.Parallel()
+
+		cert := generateSelfSignedCert(t, x509.SHA256WithRSA)
+		tlsConn := tlsConnWithCert(t, cert)
+
+		hash, err := getTLSCertificateHash(tlsConn)
+		require.NoError(t, err)
+		want := sha256.Sum256(cert.Leaf.Raw)
+		require.Equal(t, want[:], hash)
+	})
+
+	for _, tc := range []struct {
+		name   string
+		sigAlg x509.SignatureAlgorithm
+	}{
+		{"PureEd25519", x509.PureEd25519},
+		{"MLDSA44", x509.MLDSA44},
+		{"MLDSA65", x509.MLDSA65},
+		{"MLDSA87", x509.MLDSA87},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			cert := generateSelfSignedCert(t, tc.sigAlg)
+			require.Equal(t, tc.sigAlg, cert.Leaf.SignatureAlgorithm)
+			tlsConn := tlsConnWithCert(t, cert)
+
+			hash, err := getTLSCertificateHash(tlsConn)
+			require.NoError(t, err)
+			want := sha256.Sum256(cert.Leaf.Raw)
+			require.Equal(t, want[:], hash)
+		})
+	}
 }
 
 func TestScramClientFirstMessage(t *testing.T) {
@@ -183,9 +238,9 @@ func TestScramClientFirstMessage(t *testing.T) {
 	t.Run("ChannelBindingTLSWithoutCertHash", func(t *testing.T) {
 		t.Parallel()
 
-		// When on TLS but cert hash is unavailable (e.g., unsupported signature
-		// algorithm), the client should still send "y,," to enable downgrade
-		// detection per RFC 5802.
+		// When cert hash is unavailable (certHash == nil), the client does not
+		// have channel binding capability for this TLS connection and MUST send
+		// "n,," (never "y,,") to avoid false RFC 5802 downgrade rejections.
 		client, err := newScramClient([]string{scramSHA256Name}, "secret")
 		require.NoError(t, err)
 
@@ -194,7 +249,7 @@ func TestScramClientFirstMessage(t *testing.T) {
 		client.channelBindingData = nil
 
 		firstMessage := client.clientFirstMessage()
-		require.True(t, bytes.HasPrefix(firstMessage, []byte("y,,")))
+		require.True(t, bytes.HasPrefix(firstMessage, []byte("n,,")))
 	})
 
 	t.Run("ChannelBindingActive", func(t *testing.T) {
@@ -262,6 +317,21 @@ func TestScramClientFinalMessage(t *testing.T) {
 		msg := sc.clientFinalMessage()
 
 		expected := base64.StdEncoding.EncodeToString([]byte("y,,"))
+		require.Contains(t, msg, "c="+expected)
+	})
+
+	t.Run("ChannelBindingTLSWithoutCertHash", func(t *testing.T) {
+		t.Parallel()
+
+		sc := setup(t)
+		sc.hasTLS = true
+		sc.channelBindingData = nil
+
+		withServerChallenge(t, sc)
+
+		msg := sc.clientFinalMessage()
+
+		expected := base64.StdEncoding.EncodeToString([]byte("n,,"))
 		require.Contains(t, msg, "c="+expected)
 	})
 
@@ -555,4 +625,174 @@ func TestScramClientRecvServerFinalMessage(t *testing.T) {
 			require.Contains(t, err.Error(), "invalid SCRAM ServerSignature")
 		}
 	})
+}
+
+func TestConnectChannelBindingPurePQAndEd25519(t *testing.T) {
+	t.Parallel()
+
+	algs := []struct {
+		name   string
+		sigAlg x509.SignatureAlgorithm
+	}{
+		{"MLDSA44", x509.MLDSA44},
+		{"MLDSA65", x509.MLDSA65},
+		{"MLDSA87", x509.MLDSA87},
+		{"PureEd25519", x509.PureEd25519},
+		{"RSA_SHA256", x509.SHA256WithRSA},
+		{"ECDSA_SHA256", x509.ECDSAWithSHA256},
+	}
+
+	for _, alg := range algs {
+		for _, mode := range []string{"prefer", "require"} {
+			t.Run(alg.name+"/"+mode, func(t *testing.T) {
+				t.Parallel()
+
+				cert := generateSelfSignedCert(t, alg.sigAlg)
+				wantHash := sha256.Sum256(cert.Leaf.Raw)
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				clientPipe, serverPipe := net.Pipe()
+				defer clientPipe.Close()
+				defer serverPipe.Close()
+				require.NoError(t, serverPipe.SetDeadline(time.Now().Add(5*time.Second)))
+
+				done := make(chan error, 1)
+				go func() {
+					defer serverPipe.Close()
+
+					// Handle PostgreSQL SSLRequest upgrade.
+					rawBackend := pgproto3.NewBackend(serverPipe, serverPipe)
+					msg, err := rawBackend.ReceiveStartupMessage()
+					if _, ok := msg.(*pgproto3.SSLRequest); !ok {
+						done <- fmt.Errorf("expected SSLRequest, got %T: %v", msg, err)
+						return
+					}
+					if _, err := serverPipe.Write([]byte{'S'}); err != nil {
+						done <- err
+						return
+					}
+
+					tlsServer := tls.Server(serverPipe, &tls.Config{
+						MinVersion:   tls.VersionTLS13,
+						Certificates: []tls.Certificate{cert},
+					})
+					if err := tlsServer.Handshake(); err != nil {
+						done <- err
+						return
+					}
+
+					b := pgproto3.NewBackend(tlsServer, tlsServer)
+					if _, err := b.ReceiveStartupMessage(); err != nil {
+						done <- err
+						return
+					}
+
+					b.Send(&pgproto3.AuthenticationSASL{AuthMechanisms: []string{scramSHA256PlusName, scramSHA256Name}})
+					if err := b.Flush(); err != nil {
+						done <- err
+						return
+					}
+
+					b.SetAuthType(pgproto3.AuthTypeSASL)
+					msg, err = b.Receive()
+					if err != nil {
+						done <- err
+						return
+					}
+					first, ok := msg.(*pgproto3.SASLInitialResponse)
+					if !ok {
+						done <- fmt.Errorf("expected SASLInitialResponse, got %T", msg)
+						return
+					}
+					const header = "p=tls-server-end-point,,"
+					if first.AuthMechanism != scramSHA256PlusName {
+						done <- fmt.Errorf("expected %s, got %s", scramSHA256PlusName, first.AuthMechanism)
+						return
+					}
+					if !bytes.HasPrefix(first.Data, []byte(header)) {
+						done <- fmt.Errorf("expected GS2 header %q, got %q", header, string(first.Data))
+						return
+					}
+
+					bare := strings.TrimPrefix(string(first.Data), header)
+					_, nonce, ok := strings.Cut(bare, ",r=")
+					if !ok {
+						done <- fmt.Errorf("missing client nonce in %q", bare)
+						return
+					}
+					serverFirst := "r=" + nonce + "servernonce,s=c2FsdA==,i=4096"
+					b.Send(&pgproto3.AuthenticationSASLContinue{Data: []byte(serverFirst)})
+					if err := b.Flush(); err != nil {
+						done <- err
+						return
+					}
+
+					b.SetAuthType(pgproto3.AuthTypeSASLContinue)
+					msg, err = b.Receive()
+					if err != nil {
+						done <- err
+						return
+					}
+					final, ok := msg.(*pgproto3.SASLResponse)
+					if !ok {
+						done <- fmt.Errorf("expected SASLResponse, got %T", msg)
+						return
+					}
+					withoutProof, _, ok := strings.Cut(string(final.Data), ",p=")
+					if !ok {
+						done <- fmt.Errorf("missing proof in %q", string(final.Data))
+						return
+					}
+					bindingB64, _, _ := strings.Cut(strings.TrimPrefix(withoutProof, "c="), ",")
+					bindingData, err := base64.StdEncoding.DecodeString(bindingB64)
+					if err != nil {
+						done <- err
+						return
+					}
+					wantBinding := append([]byte(header), wantHash[:]...)
+					if !bytes.Equal(bindingData, wantBinding) {
+						done <- fmt.Errorf("channel binding mismatch: got %x, want %x", bindingData, wantBinding)
+						return
+					}
+
+					salted, err := pbkdf2.Key(sha256.New, "secret", []byte("salt"), 4096, 32)
+					if err != nil {
+						done <- err
+						return
+					}
+					sig := computeServerSignature(salted, []byte(bare+","+serverFirst+","+withoutProof))
+					b.Send(&pgproto3.AuthenticationSASLFinal{Data: append([]byte("v="), sig...)})
+					b.Send(&pgproto3.AuthenticationOk{})
+					b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+					if err := b.Flush(); err != nil {
+						done <- err
+						return
+					}
+
+					msg, err = b.Receive()
+					if err != nil {
+						done <- err
+						return
+					}
+					if _, ok := msg.(*pgproto3.Terminate); !ok {
+						done <- fmt.Errorf("expected Terminate, got %T", msg)
+						return
+					}
+					done <- nil
+				}()
+
+				cfg, err := ParseConfig("host=127.0.0.1 user=test password=secret sslmode=require channel_binding=" + mode)
+				require.NoError(t, err)
+				cfg.DialFunc = func(context.Context, string, string) (net.Conn, error) { return clientPipe, nil }
+
+				conn, err := ConnectConfig(ctx, cfg)
+				require.NoError(t, err)
+				// The scripted server closes after Terminate without a TLS close_notify.
+				_ = conn.Close(ctx)
+				require.NoError(t, <-done)
+			})
+		}
+	}
 }
