@@ -110,12 +110,14 @@ func init() {
 		configs: make(map[string]*pgx.ConnConfig),
 	}
 
-	// if pgx driver was already registered by different pgx major version then we
-	// skip registration under the default name.
+	// Register "pgx" if no other pgx version has claimed it yet, and register
+	// "hanzo-pgx/v5" unconditionally so github.com/hanzoai/pgx/v5 can coexist
+	// safely in binaries that transitively import github.com/jackc/pgx/v5/stdlib
+	// (which unconditionally registers "pgx/v5").
 	if !slices.Contains(sql.Drivers(), "pgx") {
 		sql.Register("pgx", pgxDriver)
 	}
-	sql.Register("pgx/v5", pgxDriver)
+	sql.Register("hanzo-pgx/v5", pgxDriver)
 
 	databaseSQLResultFormats = pgx.QueryResultFormatsByOID{
 		pgtype.BoolOID:        1,

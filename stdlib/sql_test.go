@@ -156,7 +156,7 @@ func TestSQLOpen(t *testing.T) {
 		driverName string
 	}{
 		{driverName: "pgx"},
-		{driverName: "pgx/v5"},
+		{driverName: "hanzo-pgx/v5"},
 	}
 
 	for _, tt := range tests {
